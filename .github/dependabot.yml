@@ -1,0 +1,64 @@
+# Dependabot version updates.
+# Docs: https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
+version: 2
+updates:
+  # Rust crates for the whole Cargo workspace. The root manifest pulls in all
+  # members (chromiumoxide_{types,pdl,cdp,fetcher}), so one entry covers them.
+  #
+  # Cargo.lock is intentionally not committed (this is a library), so:
+  # - PRs are only raised when a new release falls outside the current
+  #   requirement in Cargo.toml (e.g. `which = "8"` -> `"9"`,
+  #   `reqwest = "0.13"` -> `"0.14"`). In-range releases are picked up by
+  #   Cargo's resolver directly, without a PR.
+  # - Dependabot cannot detect vulnerable resolved versions, so it will not
+  #   open Cargo *security* update PRs; this entry only maintains manifest
+  #   requirements.
+  - package-ecosystem: "cargo"
+    directory: "/"
+    # Explicit, so the behaviour above does not depend on Dependabot's `auto`
+    # default (Cargo does not support `widen`).
+    versioning-strategy: "increase-if-necessary"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    # Delays Dependabot's version-update PRs for fresh releases so yanked or
+    # compromised versions are more likely to be caught first. This does not
+    # affect what Cargo itself resolves within existing requirements.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      # windows-rs crates are released together; bump them in one PR.
+      windows:
+        patterns:
+          - "windows-*"
+
+  # Actions used in .github/workflows/*.yml.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    # Delays version-update PRs for fresh action releases. Security updates
+    # are not subject to cooldown.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    ignore:
+      # The toolchain is selected via branch refs (`@stable`, `@1.88.0` for the
+      # MSRV job), not release tags. The MSRV must be bumped deliberately
+      # together with `rust-version` in Cargo.toml, never by Dependabot.
+      - dependency-name: "dtolnay/rust-toolchain"
+    groups:
+      # Batch non-breaking action bumps into a single PR; major bumps get
+      # their own PRs so they can be reviewed without blocking routine updates.
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
